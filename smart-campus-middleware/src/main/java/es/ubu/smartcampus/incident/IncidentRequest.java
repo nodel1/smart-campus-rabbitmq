@@ -1,0 +1,14 @@
+package es.ubu.smartcampus.incident;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+public record IncidentRequest(
+        @NotBlank(message = "el título es obligatorio")
+        @Size(max = 150, message = "el título no puede pasar de 150 caracteres")
+        String title,
+
+        @NotBlank(message = "la descripción es obligatoria")
+        @Size(max = 1000, message = "la descripción no puede pasar de 1000 caracteres")
+        String description) {
+}

@@ -1,0 +1,74 @@
+name: smart-campus-rabbitmq
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: smart_campus
+      MYSQL_USER: smartcampus
+      MYSQL_PASSWORD: smartcampus
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ../sql/smart_campus_schema.sql:/docker-entrypoint-initdb.d/1_schema.sql:ro
+      - ../sql/smart_campus_datos.sql:/docker-entrypoint-initdb.d/2_datos.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: smartcampus
+      RABBITMQ_DEFAULT_PASS: smartcampus
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    image: smart-campus-middleware
+    environment: &app-env
+      SPRING_PROFILES_ACTIVE: api
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/smart_campus
+      SPRING_RABBITMQ_HOST: rabbitmq
+    ports:
+      - "8081:8081"
+    restart: unless-stopped
+    depends_on: &app-deps
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  consumer-persistence:
+    image: smart-campus-middleware
+    environment:
+      <<: *app-env
+      SPRING_PROFILES_ACTIVE: persistence
+    depends_on: *app-deps
+    restart: unless-stopped
+
+  consumer-alerts:
+    image: smart-campus-middleware
+    environment:
+      <<: *app-env
+      SPRING_PROFILES_ACTIVE: alerts
+    depends_on: *app-deps
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  rabbitmq-data:
